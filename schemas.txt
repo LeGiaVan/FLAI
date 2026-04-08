@@ -1,0 +1,99 @@
+============= GOLD LAYER: STAR SCHEMA =============
+
+--- DIMENSIONS ---
+
+dim_airline
+airline_key (INT) (PK)
+country_key (INT) (FK)
+icao (VARCHAR)
+iata (VARCHAR) 
+name (VARCHAR)
+is_active (BOOLEAN)
+
+dim_country
+country_key (INT) (PK)
+country_code (VARCHAR)
+country_name (VARCHAR)
+continent (VARCHAR)
+
+dim_airport (Slowly Changing Dimension Type 2)
+airport_key (INT) (PK)
+country_key (INT) (FK)
+icao (VARCHAR)
+iata (VARCHAR)
+name (VARCHAR)
+type (VARCHAR)
+restriction (VARCHAR)
+tier (VARCHAR)
+latitude (DECIMAL)
+longitude (DECIMAL)
+altitude (DECIMAL)
+gmt_offset (DECIMAL)
+timezone (VARCHAR)
+activation (DATE)
+is_service (BOOLEAN)
+effective_date (DATE)       -- Ngày bắt đầu có hiệu lực
+end_date (DATE)             -- Ngày kết thúc hiệu lực
+is_current (BOOLEAN)        -- Cờ đánh dấu bản ghi hiện tại đang active
+
+dim_date
+date_key (INT) (PK)         -- Format Smart Key: YYYYMMDD (VD: 20240408)
+full_date (DATE)
+day_of_week (TINYINT)
+is_weekend (BOOLEAN)
+is_holiday (BOOLEAN)
+holiday_type (TINYINT)
+travel_season (VARCHAR)
+weather_season (VARCHAR)
+month (TINYINT)
+quarter (TINYINT)
+year (SMALLINT)
+
+dim_time
+time_key (INT) (PK)         -- Format Smart Key: HHMM (VD: 1430 cho 14:30). Giá trị -1 nếu Cancelled/Not Applicable.
+full_time (TIME)
+hour (TINYINT)
+minute (TINYINT)
+hour_block (TINYINT)
+is_peak_hour (BOOLEAN)
+shift (TINYINT)
+
+
+--- FACT TABLE ---
+
+fact_flight
+flight_key (INT) (PK)       -- Surrogate key tự tăng hoặc Hash
+flight_identifier (VARCHAR) -- Khóa ghép: OP_CARRIER + OP_CARRIER_FL_NUM + FL_DATE
+
+-- Foreign Keys
+flight_date_key (INT) (FK)         --> dim_date
+schedule_dep_time_key (INT) (FK)   --> dim_time 
+schedule_arr_time_key (INT) (FK)   --> dim_time
+actual_dep_time_key (INT) (FK)     --> dim_time (Nếu chuyến bay bị huỷ/dữ liệu rỗng thì gán = -1)
+actual_arr_time_key (INT) (FK)     --> dim_time (Nếu chuyến bay bị huỷ/dữ liệu rỗng thì gán = -1)
+origin_airport_key (INT) (FK)      --> dim_airport
+dest_airport_key (INT) (FK)        --> dim_airport
+airline_key (INT) (FK)             --> dim_airline
+
+-- Degenerate Dimensions (Các thuộc tính thông tin)
+flight_number (VARCHAR)
+flight_status (VARCHAR)      -- Trạng thái tĩnh: OnTime, Delayed, Cancelled, Diverted
+
+-- Measures / Metrics (Chỉ số đo lường)
+dep_delay_minutes (INT)
+arr_delay_minutes (INT)
+scheduled_elapsed_minutes (INT)
+actual_elapsed_minutes (INT)
+
+-- Metrics cho Weather (Phục vụ Model và Dashboard)
+origin_weather_temp (DECIMAL)
+origin_weather_prcp (DECIMAL)
+origin_weather_wspd (DECIMAL)
+origin_weather_category (VARCHAR)  -- Cột phân loại (Tùy chọn): Light, Storm... (Giúp làm dashboard nhẹ và nhanh hơn đo Decimal)
+dest_weather_temp (DECIMAL)
+dest_weather_prcp (DECIMAL)
+dest_weather_wspd (DECIMAL)
+dest_weather_category (VARCHAR)    -- Tương tự
+
+-- Tracking Metadata
+created_date (TIMESTAMP)     -- Thời gian bản ghi được load vào DWH

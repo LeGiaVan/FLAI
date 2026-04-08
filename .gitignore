@@ -1,0 +1,51 @@
+# =========================
+# 1. Môi trường & Bảo mật
+# =========================
+.env
+.venv/
+venv/
+ENV/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# =========================
+# 2. Dữ liệu (Rất quan trọng)
+# =========================
+# Không đẩy dữ liệu thô hoặc kết quả chạy pipeline lên Git
+*.csv
+*.tsv
+*.parquet
+*.json
+*.avro
+/data/
+/dataset/
+/raw/
+/silver/
+/gold/
+
+# =========================
+# 3. Jupyter Notebooks & ML
+# =========================
+.ipynb_checkpoints/
+*.model
+*.pkl
+*.h5
+
+# =========================
+# 4. Big Data & Logs
+# =========================
+spark-warehouse/
+metastore_db/
+derby.log
+/logs/
+*.log
+
+# =========================
+# 5. OS & IDE
+# =========================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

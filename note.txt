@@ -1,0 +1,4 @@
+- Khi khởi động lại docker hoặc tạo mới, lâu lâu jupyer sẽ yêu cầu nhập token.
++ Cần vào docker để lấy token đăng nhập: docker logs spark-jupyter
+
+- Dung lượng tối ưu của 1 Parquet file là 128MB; iceberg sẽ tự động gộp các file nhỏ lại khi thực hiện hành động optimize bằng lệnh compaction

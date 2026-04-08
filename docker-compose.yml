@@ -1,0 +1,54 @@
+version: '3.8'
+
+services:
+  # 1. MinIO: Lưu trữ dữ liệu thực tế (thay thế S3)
+  minio:
+    image: minio/minio
+    container_name: minio
+    ports:
+      - "9000:9000" # API Port
+      - "9001:9001" # Console Port
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    command: server /data --console-address ":9001"
+
+  # 2. MinIO-Init: Tự động tạo bucket "lakehouse" khi khởi động
+  minio-init:
+    image: minio/mc
+    container_name: minio-init
+    depends_on:
+      - minio
+    entrypoint: >
+      /bin/sh -c " sleep 5; mc alias set myminio http://minio:9000 minioadmin minioadmin; mc mb myminio/lakehouse; exit 0; "
+
+  # 3. PostgreSQL: Đóng vai trò làm Iceberg Catalog (Lưu Metadata)
+  postgres-catalog:
+    image: postgres:13
+    container_name: postgres-catalog
+    environment:
+      POSTGRES_USER: iceberg
+      POSTGRES_PASSWORD: iceberg_password
+      POSTGRES_DB: iceberg_catalog
+    ports:
+      - "5432:5432"
+
+  # 4. Trino: Engine truy vấn SQL
+  trino:
+    image: trinodb/trino:latest
+    container_name: trino
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./workspace/trino/iceberg.properties:/etc/trino/catalog/iceberg.properties
+
+  # 5. Spark (Jupyter Lab): Môi trường để bạn viết và chạy PySpark
+  spark-jupyter:
+    image: jupyter/pyspark-notebook:spark-3.4.0
+    container_name: spark-jupyter
+    ports:
+      - "8888:8888"
+    environment:
+      JUPYTER_ENABLE_LAB: "yes"
+    volumes:
+      - ./workspace:/home/jovyan/work
