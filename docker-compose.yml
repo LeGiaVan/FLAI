@@ -1,53 +1,61 @@
-version: '3.8'
-
 services:
-  # 1. MinIO: Lưu trữ dữ liệu thực tế (thay thế S3)
-  minio:
+  # 1. MinIO: Storage
+  minio-flight:
     image: minio/minio
-    container_name: minio
+    container_name: minio-flight
     ports:
-      - "9000:9000" # API Port
-      - "9001:9001" # Console Port
+      - "9002:9000" # API Port
+      - "9003:9001" # Console Port
     environment:
       MINIO_ROOT_USER: minioadmin
       MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - ./data/minio:/data
     command: server /data --console-address ":9001"
+    healthcheck:
+      test: [ "CMD", "curl", "-f", "http://localhost:9000/minio/health/live" ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
 
-  # 2. MinIO-Init: Tự động tạo bucket "lakehouse" khi khởi động
+  # 2. MinIO-Init: Tự động tạo bucket "lakehouse"
   minio-init:
     image: minio/mc
-    container_name: minio-init
+    container_name: minio-init-flight
     depends_on:
-      - minio
+      minio-flight:
+        condition: service_healthy # Chờ cho đến khi MinIO báo khỏe mới chạy
     entrypoint: >
-      /bin/sh -c " sleep 5; mc alias set myminio http://minio:9000 minioadmin minioadmin; mc mb myminio/lakehouse; exit 0; "
+      /bin/sh -c " mc alias set myminio http://minio-flight:9000 minioadmin minioadmin; mc mb myminio/lakehouse || echo 'Bucket already exists'; exit 0; "
 
-  # 3. PostgreSQL: Đóng vai trò làm Iceberg Catalog (Lưu Metadata)
-  postgres-catalog:
+  # 3. PostgreSQL: Iceberg Catalog
+  postgres-catalog-flight:
     image: postgres:13
-    container_name: postgres-catalog
+    container_name: postgres-catalog-flight
     environment:
       POSTGRES_USER: iceberg
       POSTGRES_PASSWORD: iceberg_password
       POSTGRES_DB: iceberg_catalog
     ports:
-      - "5432:5432"
+      - "5433:5432"
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
 
-  # 4. Trino: Engine truy vấn SQL
+  # 4. Trino: SQL Engine
   trino:
     image: trinodb/trino:latest
-    container_name: trino
+    container_name: trino-flight
     ports:
-      - "8080:8080"
+      - "8081:8080"
     volumes:
       - ./workspace/trino/iceberg.properties:/etc/trino/catalog/iceberg.properties
 
-  # 5. Spark (Jupyter Lab): Môi trường để bạn viết và chạy PySpark
+  # 5. Spark (Jupyter Lab): Notebook environment
   spark-jupyter:
     image: jupyter/pyspark-notebook:spark-3.4.0
-    container_name: spark-jupyter
+    container_name: spark-jupyter-flight
     ports:
-      - "8888:8888"
+      - "8889:8888"
     environment:
       JUPYTER_ENABLE_LAB: "yes"
     volumes:
